@@ -5,7 +5,9 @@ from contextlib import closing
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DATA = Path(os.environ.get("BAGWATCH_DATA", ROOT / "data")).expanduser().resolve()
+DATA = Path(
+    os.environ.get("BAGWATCH_DATA", ROOT / "data")
+).expanduser().resolve()
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS events (
@@ -29,9 +31,12 @@ class Store:
     def __init__(self, directory=DATA):
         self.directory = Path(directory)
         self.directory.mkdir(parents=True, exist_ok=True)
+
         self.recordings = self.directory / "recordings"
         self.recordings.mkdir(exist_ok=True)
+
         self.db = self.directory / "events.sqlite3"
+
         with closing(self.connect()) as conn, conn:
             conn.executescript(SCHEMA)
 
@@ -52,20 +57,31 @@ class Store:
             )
 
     def gallery(self, start, end, label=None, alerts=False, page=0, size=12):
-        where = ["captured_at >= ?", "captured_at < ?"]
+        where = [
+            "captured_at >= ?",
+            "captured_at < ?",
+        ]
+
         params = [start, end]
+
         if label:
             where.append("label = ?")
             params.append(label)
+
         if alerts:
             where.append("alert = 1")
+
         with closing(self.connect()) as conn:
             return conn.execute(
-                "SELECT * FROM events WHERE " + " AND ".join(where)
+                "SELECT * FROM events WHERE "
+                + " AND ".join(where)
                 + " ORDER BY captured_at DESC, id DESC LIMIT ? OFFSET ?",
                 (*params, size, page * size),
             ).fetchall()
 
     def get(self, event_id):
         with closing(self.connect()) as conn:
-            return conn.execute("SELECT * FROM events WHERE id = ?", (event_id,)).fetchone()
+            return conn.execute(
+                "SELECT * FROM events WHERE id = ?",
+                (event_id,),
+            ).fetchone()
