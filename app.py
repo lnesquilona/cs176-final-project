@@ -1,5 +1,6 @@
 """Streamlit entry point for the BagWatch CCTV review tool."""
 import os
+from base64 import b64encode
 from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
 from uuid import uuid4
@@ -14,6 +15,24 @@ from bagwatch.storage import Store
 LOCAL_TZ = ZoneInfo(os.environ.get("BAGWATCH_TZ", "Asia/Manila"))
 GALLERY_CLASSES = (*CLASSES, "person_face")
 st.set_page_config(page_title="BagWatch | CCTV Review", page_icon="📹", layout="wide")
+camera_grain = Path(__file__).with_name("assets") / "camera-grain.png"
+st.html("""
+    <style>
+        [data-testid="stAppViewContainer"] {
+            background-color: var(--st-background-color);
+            background-image:
+                url("data:image/png;base64,CAMERA_GRAIN"),
+                radial-gradient(ellipse at 18% 12%, rgb(61 145 174 / 6%), transparent 54%),
+                radial-gradient(ellipse at 84% 36%, rgb(104 85 170 / 4%), transparent 50%);
+            background-repeat: repeat, no-repeat, no-repeat;
+            background-attachment: fixed;
+        }
+
+        [data-testid="stHeader"] {
+            background-color: transparent;
+        }
+    </style>
+""".replace("CAMERA_GRAIN", b64encode(camera_grain.read_bytes()).decode("ascii")))
 
 
 @st.cache_resource
