@@ -123,6 +123,52 @@ def draw_box(frame, obj, color, cv2):
         cv2.LINE_AA,
     )
 
+def detect_faces(frame, people, face_detector, cv2):
+    faces = []
+
+    for person in people:
+        x1, y1, x2, y2 = map(int, person.box)
+
+        x1 = max(0, x1)
+        y1 = max(0, y1)
+        x2 = min(frame.shape[1], x2)
+        y2 = min(frame.shape[0], y2)
+
+        if x2 <= x1 or y2 <= y1:
+            continue
+
+        roi = frame[y1:y2, x1:x2]
+        gray = cv2.cvtColor(roi, cv2.COLOR_BGR2GRAY)
+
+        found = face_detector.detectMultiScale(
+            gray,
+            scaleFactor=1.1,
+            minNeighbors=5,
+            minSize=(30, 30),
+        )
+
+        if len(found):
+            fx, fy, fw, fh = max(
+                found,
+                key=lambda box: box[2] * box[3],
+            )
+
+            faces.append(
+                Detection(
+                    "person_face",
+                    person.track_id,
+                    (
+                        x1 + fx,
+                        y1 + fy,
+                        x1 + fx + fw,
+                        y1 + fy + fh,
+                    ),
+                    person.confidence,
+                )
+            )
+
+    return faces
+
 
 class Monitor:
     def __init__(self, store):
@@ -269,6 +315,14 @@ class Monitor:
             )
 
             import cv2
+
+            face_detector = cv2.CascadeClassifier(
+                cv2.data.haarcascades
+                + "haarcascade_frontalface_default.xml"
+            )
+
+            if face_detector.empty():
+                raise RuntimeError("Could not load the OpenCV face detector.")
 
             if isinstance(source.location, int):
                 cap = self.open_webcam(source.location, cv2)
@@ -445,6 +499,18 @@ class Monitor:
                             )
                         )
 
+                detections.extend(
+                    detect_faces(
+                        frame,
+                        [
+                            obj for obj in detections
+                            if obj.label == "person"
+                        ],
+                        face_detector,
+                        cv2,
+                    )
+                )
+
                 events = engine.update(
                     detections,
                     now,
@@ -453,14 +519,36 @@ class Monitor:
                 rows = []
 
                 for event in events:
-                    snapshot = frame.copy()
+                    if event.object.label == "person_face":
+                        x1, y1, x2, y2 = map(int, event.object.box)
 
-                    draw_box(
-                        snapshot,
-                        event.object,
-                        (40, 180, 255) if event.alert else (170, 220, 65),
-                        cv2,
-                    )
+                        padding = int(max(x2 - x1, y2 - y1) * 0.75)
+
+                        left = max(0, x1 - padding)
+                        top = max(0, y1 - padding)
+                        right = min(frame.shape[1], x2 + padding)
+                        bottom = min(frame.shape[0], y2 + padding)
+
+                        snapshot = frame[top:bottom, left:right].copy()
+
+                        if snapshot.size:
+                            snapshot = cv2.resize(
+                                snapshot,
+                                None,
+                                fx=2,
+                                fy=2,
+                                interpolation=cv2.INTER_CUBIC,
+                            )
+
+                    else:
+                        snapshot = frame.copy()
+
+                        draw_box(
+                            snapshot,
+                            event.object,
+                            (40, 180, 255) if event.alert else (170, 220, 65),
+                            cv2,
+                        )
 
                     if event.person:
                         draw_box(

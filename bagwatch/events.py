@@ -1,8 +1,10 @@
+
 """Convert frame detections into timestamped gallery events."""
 from dataclasses import dataclass
 from math import dist
 
 CLASSES = ("person", "backpack", "handbag", "suitcase")
+FACE_LABEL = "person_face"
 
 
 @dataclass(frozen=True)
@@ -55,7 +57,6 @@ def nearby_person(bag, people):
     )
 
 
-
 class EventEngine:
     def __init__(self, cooldown=30, unattended_after=10, max_gap=2):
         self.cooldown = cooldown
@@ -63,18 +64,27 @@ class EventEngine:
         self.max_gap = max_gap
         self.tracks = {}
         self.person_logs = {}
+        self.face_logs = {}
 
     def update(self, detections, now):
+        expiry = max(self.cooldown, self.max_gap)
+
         self.tracks = {
             key: track
             for key, track in self.tracks.items()
-            if now - track.last_seen <= max(self.cooldown, self.max_gap)
+            if now - track.last_seen <= expiry
         }
 
         self.person_logs = {
             track_id: logged_at
             for track_id, logged_at in self.person_logs.items()
-            if now - logged_at <= max(self.cooldown, self.max_gap)
+            if now - logged_at <= expiry
+        }
+
+        self.face_logs = {
+            track_id: logged_at
+            for track_id, logged_at in self.face_logs.items()
+            if now - logged_at <= expiry
         }
 
         people = [
@@ -92,20 +102,31 @@ class EventEngine:
             continuous = now - track.last_seen <= self.max_gap
             track.last_seen = now
 
-            person = (
-                nearby_person(obj, people)
-                if obj.label != "person"
-                else None
-            )
-
             if obj.label == "person":
-                last_logged = self.person_logs.get(obj.track_id, float("-inf"))
+                last_logged = self.person_logs.get(
+                    obj.track_id,
+                    float("-inf"),
+                )
 
                 if now - last_logged >= self.cooldown:
                     events.append(Event(obj))
                     self.person_logs[obj.track_id] = now
 
                 continue
+
+            if obj.label == "person_face":
+                last_logged = self.face_logs.get(
+                    obj.track_id,
+                    float("-inf"),
+                )
+
+                if now - last_logged >= self.cooldown:
+                    events.append(Event(obj))
+                    self.face_logs[obj.track_id] = now
+
+                continue
+
+            person = nearby_person(obj, people)
 
             if now - track.logged_at >= self.cooldown:
                 events.append(Event(obj, person))

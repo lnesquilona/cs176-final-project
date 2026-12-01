@@ -12,6 +12,7 @@ from bagwatch.monitor import DEFAULT_MODEL, Monitor, Source
 from bagwatch.storage import Store
 
 LOCAL_TZ = ZoneInfo(os.environ.get("BAGWATCH_TZ", "Asia/Manila"))
+GALLERY_CLASSES = (*CLASSES, "person_face")
 st.set_page_config(page_title="BagWatch | CCTV Review", page_icon="📹", layout="wide")
 
 
@@ -269,13 +270,17 @@ def show_details(row):
         )
 
 
+
 def gallery_page():
     st.subheader("Detection gallery")
     st.caption(f"Dates and times use {LOCAL_TZ.key}.")
 
     today = datetime.now(LOCAL_TZ).date()
 
-    a, b, c, d = st.columns(4)
+    a, b = st.columns(2)
+
+    if st.button("Refresh gallery"):
+        st.rerun()
 
     start: date = a.date_input(
         "From",
@@ -289,20 +294,59 @@ def gallery_page():
         max_value=date(9999, 12, 30),
     )
 
-    label = c.selectbox(
-        "Object class",
-        ["All classes", *CLASSES],
-    )
+    st.write("**Object categories**")
 
-    alerts = d.checkbox("Alerts only")
+    category_columns = st.columns(len(GALLERY_CLASSES))
 
-    st.button("Refresh gallery")
+    selected_labels = []
+
+    for column, category in zip(category_columns, GALLERY_CLASSES):
+        display_name = category.replace("_", " ").title()
+
+        if column.checkbox(
+            display_name,
+            value=True,
+            key=f"category-{category}",
+        ):
+            selected_labels.append(category)
+
+    alerts = st.checkbox("Alerts only")
 
     if start > end:
         st.error("Choose an end date on or after the start date.")
         return
 
-    filters = (start, end, label, alerts)
+    bounds = (
+        utc_boundary(start),
+        utc_boundary(end + timedelta(days=1)),
+    )
+
+    person_numbers = store.person_numbers(
+        *bounds,
+        labels=selected_labels,
+        alerts=alerts,
+    )
+
+    person_options = ["All people", *person_numbers]
+
+    selected_person = st.selectbox(
+        "Person number",
+        person_options,
+    )
+
+    person_number = (
+        None
+        if selected_person == "All people"
+        else selected_person
+    )
+
+    filters = (
+        start,
+        end,
+        tuple(selected_labels),
+        alerts,
+        person_number,
+    )
 
     if st.session_state.get("filters") != filters:
         st.session_state.update(
@@ -314,26 +358,23 @@ def gallery_page():
     page_no = st.session_state.gallery_page
     size = 12
 
-    bounds = (
-        utc_boundary(start),
-        utc_boundary(end + timedelta(days=1)),
-    )
-
-    query = (
-        *bounds,
-        None if label == "All classes" else label,
-        alerts,
-    )
+    query = {
+        "labels": selected_labels,
+        "person_number": person_number,
+        "alerts": alerts,
+    }
 
     rows = store.gallery(
-        *query,
+        *bounds,
+        **query,
         page=page_no,
         size=size,
     )
 
     if not rows:
         st.info(
-            "No detections on this page. Try another date range or class."
+            "No detections on this page. "
+            "Try another date range, category, or person number."
         )
 
     selected = st.session_state.selected_event
@@ -349,6 +390,42 @@ def gallery_page():
 
                 show_details(event)
 
+                if event["label"] in ("person", "person_face"):
+                    person_events = store.person_events(
+                        *bounds,
+                        event["track_id"],
+                        event["label"],
+                    )
+
+                    if len(person_events) > 1:
+                        category_name = event["label"].replace(
+                            "_", " "
+                        ).title()
+
+                        st.subheader(f"Other {category_name} Snapshots")
+                        st.caption(
+                            f"{len(person_events) - 1} additional snapshots "
+                            f"for Person #{event['track_id']}"
+                        )
+
+                        for snapshot in person_events:
+                            if snapshot["id"] == event["id"]:
+                                continue
+
+                            with st.container(border=True):
+                                st.image(snapshot["snapshot"])
+                                st.caption(
+                                    f"{event_time(snapshot)} · "
+                                    f"{snapshot['source']}"
+                                )
+
+                                if st.button(
+                                    "View snapshot details",
+                                    key=f"person-detail-{snapshot['id']}",
+                                ):
+                                    st.session_state.selected_event = snapshot["id"]
+                                    st.rerun()
+
     for group in range(0, len(rows), 3):
         for column, row in zip(
             st.columns(3),
@@ -360,11 +437,23 @@ def gallery_page():
                 status = " · Alert" if row["alert"] else ""
 
                 st.markdown(
-                    f"**{row['label'].title()}{status}**"
+                    f"**{row['label'].replace('_', ' ').title()}{status}**"
+                )
+
+                person_number = (
+                    row["track_id"]
+                    if row["label"] in ("person", "person_face")
+                    else row["person_id"]
+                )
+
+                person_text = (
+                    f" · Person #{person_number}"
+                    if person_number is not None
+                    else ""
                 )
 
                 st.caption(
-                    f"{event_time(row)} · {row['source']}"
+                    f"{event_time(row)} · {row['source']}{person_text}"
                 )
 
                 if st.button(
@@ -388,7 +477,8 @@ def gallery_page():
     if right.button(
         "Next page",
         disabled=len(rows) < size or not store.gallery(
-            *query,
+            *bounds,
+            **query,
             page=page_no + 1,
             size=size,
         ),
