@@ -1,0 +1,11 @@
+# One-epoch Ultralytics pipeline check. COCO8 is too small for model selection.
+model: yolo11n.pt
+data: coco8.yaml
+epochs: 1
+imgsz: 320
+batch: 2
+device: cpu
+workers: 0
+seed: 42
+project: runs/bagwatch
+name: smoke

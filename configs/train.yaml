@@ -1,0 +1,10 @@
+# Override data with the absolute path to your exported dataset YAML.
+model: yolo11n.pt
+epochs: 50
+imgsz: 640
+batch: 16
+workers: 2
+seed: 42
+patience: 15
+project: runs/bagwatch
+name: cctv-v1
