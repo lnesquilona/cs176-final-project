@@ -82,7 +82,16 @@ class Monitor:
             import cv2
 
             if isinstance(source.location, int):
-                cap = cv2.VideoCapture(source.location)
+                cap = cv2.VideoCapture(source.location, cv2.CAP_V4L2)
+
+                cap.set(
+                    cv2.CAP_PROP_FOURCC,
+                    cv2.VideoWriter_fourcc(*"MJPG")
+                )
+
+                cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
+                cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
+
                 if not cap.isOpened():
                     status = webcam_open_error(source.location)
                     return
