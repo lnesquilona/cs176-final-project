@@ -13,8 +13,8 @@ from time import monotonic, sleep
 from bagwatch.events import CLASSES, Detection, EventEngine
 from bagwatch.storage import ROOT
 
-DEFAULT_MODEL = "yolo11n.pt"
-LIVE_INFERENCE_SIZE = 320
+DEFAULT_MODEL = "yolo11s.pt"
+LIVE_INFERENCE_SIZE = 640
 LIVE_PREVIEW_JPEG_QUALITY = 65
 
 

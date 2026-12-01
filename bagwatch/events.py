@@ -55,18 +55,26 @@ def nearby_person(bag, people):
     )
 
 
+
 class EventEngine:
     def __init__(self, cooldown=30, unattended_after=10, max_gap=2):
         self.cooldown = cooldown
         self.unattended_after = unattended_after
         self.max_gap = max_gap
         self.tracks = {}
+        self.person_logs = {}
 
     def update(self, detections, now):
         self.tracks = {
             key: track
             for key, track in self.tracks.items()
             if now - track.last_seen <= max(self.cooldown, self.max_gap)
+        }
+
+        self.person_logs = {
+            track_id: logged_at
+            for track_id, logged_at in self.person_logs.items()
+            if now - logged_at <= max(self.cooldown, self.max_gap)
         }
 
         people = [
@@ -90,12 +98,18 @@ class EventEngine:
                 else None
             )
 
+            if obj.label == "person":
+                last_logged = self.person_logs.get(obj.track_id, float("-inf"))
+
+                if now - last_logged >= self.cooldown:
+                    events.append(Event(obj))
+                    self.person_logs[obj.track_id] = now
+
+                continue
+
             if now - track.logged_at >= self.cooldown:
                 events.append(Event(obj, person))
                 track.logged_at = now
-
-            if obj.label == "person":
-                continue
 
             if person is not None:
                 track.stationary_since = track.anchor = None
