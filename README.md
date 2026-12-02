@@ -2,7 +2,7 @@
 
 BagWatch helps staff review CCTV footage when a bag goes missing. It detects people, backpacks, handbags, and suitcases, saves timestamped snapshots, and lets staff filter a gallery and open the source recording at the relevant moment. Live inputs record the camera name and timestamp for lookup in the CCTV recorder.
 
-This is the CS 176 Group 7 project by Liana Estelle Esquilona, Lance Gabriel Feliciano, and Pixel Iris Sibal.
+This is the Group 7's project by Liana Estelle Esquilona, Lance Gabriel Feliciano, and Pixel Iris Sibal.
 
 ## Install and launch
 
