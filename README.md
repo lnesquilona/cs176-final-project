@@ -107,7 +107,7 @@ For a full app check with real inference, run the pretrained inference command a
 3. Enable **Alerts only** and confirm there is an alert for the stationary bag after the chosen interval. Check that a continuously visible track produces regular snapshots only at the configured repeat interval.
 4. Start a webcam or reachable CCTV stream and stop it. Check that live events show a camera name and wall-clock time. Relaunch BagWatch and confirm the gallery remains populated.
 
-## Limits and demo
+## Limits and Future Improvements
 
 The proposed custom dataset and trained checkpoint were unavailable during development. The workspace also could not resolve PyPI, so the pretrained inference, one-epoch training, and browser checks above require a machine with installed dependencies. The automated tests passed locally. Custom model metrics are pending evaluation on the selected test split.
 
